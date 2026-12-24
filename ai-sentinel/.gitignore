@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Environment & Secrets
+.env
+backend/.env
+*.db
+*.sqlite3
+
+# Runtime artifacts
+backend/reports/*.pdf
+backend/reports/*.csv
+backend/datasets/uploads/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+.tools/
+npm-debug.log*
+
+# OS
+.DS_Store

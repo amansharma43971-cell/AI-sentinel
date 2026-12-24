@@ -1,0 +1,11 @@
+
+node_modules/
+venv/
+.venv/
+__pycache__/
+.env
+.env.local
+*.db
+*.pcap
+datasets/
+.DS_Store
