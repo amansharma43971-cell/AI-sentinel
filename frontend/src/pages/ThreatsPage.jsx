@@ -17,6 +17,7 @@ export function ThreatsPage() {
 
   const [severity, setSeverity] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [category, setCategory] = useState('All');
   const [search, setSearch] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -32,6 +33,7 @@ export function ThreatsPage() {
       const res = await api.getThreats({
         severity,
         status: statusFilter,
+        category,
         search,
         date_from: dateFrom,
         date_to: dateTo,
@@ -44,7 +46,7 @@ export function ThreatsPage() {
     } finally {
       setLoading(false);
     }
-  }, [severity, statusFilter, search, dateFrom, dateTo, page]);
+  }, [severity, statusFilter, category, search, dateFrom, dateTo, page]);
 
   useEffect(() => {
     const t = setTimeout(fetchThreats, 160);
@@ -136,7 +138,7 @@ export function ThreatsPage() {
 
       <ErrorBanner message={error} onRetry={fetchThreats} />
 
-      <div className="glass-panel rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+      <div className="glass-panel rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-end">
         <div className="lg:col-span-2">
           <label className="block text-[11px] font-medium text-ink-muted mb-1">Search IP / ID / Category</label>
           <div className="relative">
@@ -152,6 +154,19 @@ export function ThreatsPage() {
               className="soc-input pl-9 py-2 text-xs"
             />
           </div>
+        </div>
+        <div>
+          <label className="block text-[11px] font-medium text-ink-muted mb-1">Category</label>
+          <select value={category} onChange={(e) => { setPage(1); setCategory(e.target.value); }} className="soc-input py-2 text-xs">
+            <option value="All">All</option>
+            <option value="DoS">DoS</option>
+            <option value="DDoS">DDoS</option>
+            <option value="Brute Force">Brute Force</option>
+            <option value="Port Scan">Port Scan</option>
+            <option value="Botnet">Botnet</option>
+            <option value="Other Suspicious">Other Suspicious</option>
+            <option value="Benign">Benign (Anomaly)</option>
+          </select>
         </div>
         <div>
           <label className="block text-[11px] font-medium text-ink-muted mb-1">Severity</label>

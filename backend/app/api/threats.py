@@ -26,6 +26,7 @@ router = APIRouter(prefix="/api/threats", tags=["Threat Investigation"])
 def list_threats(
     severity: Optional[str] = Query(default=None),
     status_filter: Optional[str] = Query(default=None, alias="status"),
+    category: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
     date_from: Optional[str] = Query(default=None),
     date_to: Optional[str] = Query(default=None),
@@ -39,6 +40,8 @@ def list_threats(
         q = q.filter(Threat.severity == severity)
     if status_filter and status_filter != "All":
         q = q.filter(Threat.status == status_filter)
+    if category and category != "All":
+        q = q.filter(Threat.predicted_category == category)
     if search:
         term = f"%{search.strip()}%"
         q = q.filter(

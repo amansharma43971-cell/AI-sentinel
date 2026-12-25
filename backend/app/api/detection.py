@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import get_current_user
 from app.database.session import get_db
-from app.ml.features import LABEL_COLUMN_CANDIDATES
+from app.ml.features import LABEL_COLUMN_CANDIDATES, THREAT_GUIDANCE
 from app.ml.pipeline import ml_pipeline, standardize_dataframe
 from app.models.models import NetworkFlow, User
 from app.schemas.schemas import PredictRequest, UploadCsvResponse
@@ -163,6 +163,16 @@ def predict_batch(
         risk_summary[p["risk_level"]] = risk_summary.get(p["risk_level"], 0) + 1
         if p["is_anomaly"]:
             anomaly_count += 1
+        if c == "Benign":
+            p["recommended_action"] = (
+                "Anomaly flagged on a benign-classified flow: inspect flow metadata and verify against host logs."
+                if p["is_anomaly"]
+                else "No action required. Continue routine monitoring."
+            )
+        else:
+            p["recommended_action"] = THREAT_GUIDANCE.get(
+                c, THREAT_GUIDANCE["Other Suspicious"]
+            )[1]
 
     return {
         "batch_id": payload.batch_id,

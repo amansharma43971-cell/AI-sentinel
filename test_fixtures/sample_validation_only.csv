@@ -1,0 +1,4 @@
+src_ip,dst_ip,src_port,dst_port,protocol,flow_duration,total_fwd_packets,total_bwd_packets,total_length_fwd_packets,total_length_bwd_packets,fwd_packet_length_mean,bwd_packet_length_mean,flow_bytes_per_s,flow_packets_per_s,flow_iat_mean,flow_iat_std,fwd_iat_mean,syn_flag_count,rst_flag_count,psh_flag_count,ack_flag_count,packet_length_mean,packet_length_std,init_win_bytes_forward
+192.0.2.10,198.51.100.20,54321,443,TCP,120000,10,8,1200,4800,120,600,50000,150,7058,1200,13333,1,0,2,8,333.3,210.5,8192
+192.0.2.11,198.51.100.21,51234,80,TCP,45000,5,3,400,,80,0,8888,177.8,6428,900,11250,1,0,1,3,50,25.0,4096
+192.0.2.12,198.51.100.22,53000,53,UDP,800,2,2,120,240,60,120,450000,5000,266,40,800,0,0,0,0,90,30.0,0

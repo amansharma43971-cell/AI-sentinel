@@ -190,7 +190,7 @@ export function ModelAnalyticsPage() {
         </div>
         {datasets.length === 0 ? (
           <p className="text-xs text-ink-muted">
-            Dataset unavailable. Place a real CIC-IDS2017 CSV file into <code className="font-mono">ai-sentinel/backend/datasets/</code> or click &ldquo;Upload Labeled CSV &amp; Train&rdquo; above.
+            Dataset unavailable. Place a real CIC-IDS2017 CSV file into <code className="font-mono">backend/datasets/</code> or click &ldquo;Upload Labeled CSV &amp; Train&rdquo; above.
           </p>
         ) : (
           <div className="space-y-2">

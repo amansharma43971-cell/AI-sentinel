@@ -333,7 +333,7 @@ export function DashboardPage() {
                 </thead>
                 <tbody className="divide-y divide-line/60">
                   {stats.latest_events.map((ev) => (
-                    <tr key={ev.id} onClick={() => navigate('/threats')} className="hover:bg-surface-hover cursor-pointer">
+                    <tr key={ev.id} onClick={() => navigate(`/threats?highlight=${ev.id}`)} className="hover:bg-surface-hover cursor-pointer">
                       <td className="py-2.5 pr-3 font-mono text-cyber-cyan">{ev.threat_code}</td>
                       <td className="py-2.5 pr-3"><ClassBadge value={ev.predicted_category} /></td>
                       <td className="py-2.5 pr-3 font-mono text-ink-secondary">{ev.src_ip} → {ev.dst_ip}</td>
