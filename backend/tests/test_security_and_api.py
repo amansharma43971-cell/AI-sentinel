@@ -149,6 +149,19 @@ class TestAISentinelV2(unittest.TestCase):
         )
         self.assertEqual(res.status_code, 403)
 
+    def test_04b_analyst_cannot_start_or_stop_monitoring(self) -> None:
+        r_start = self.client.post(
+            "/api/monitoring/start",
+            headers=self.analyst_headers,
+            json={"interface": "en0", "flow_timeout_seconds": 2.0},
+        )
+        self.assertEqual(r_start.status_code, 403)
+        r_stop = self.client.post(
+            "/api/monitoring/stop",
+            headers=self.analyst_headers,
+        )
+        self.assertEqual(r_stop.status_code, 403)
+
     def test_05_settings_rbac_and_email_uniqueness(self) -> None:
         bad_global = self.client.put(
             "/api/settings",

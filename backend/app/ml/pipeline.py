@@ -155,7 +155,17 @@ def _build_preprocessor() -> ColumnTransformer:
 
 
 def _extract_feature_names(preprocessor: ColumnTransformer) -> List[str]:
-    names = list(NUMERIC_FEATURES)
+    names: List[str] = []
+    num_tx = preprocessor.named_transformers_.get("num")
+    if num_tx is not None and "imputer" in num_tx.named_steps:
+        imputer: SimpleImputer = num_tx.named_steps["imputer"]
+        if hasattr(imputer, "statistics_"):
+            kept_mask = ~np.isnan(imputer.statistics_)
+            names.extend([f for f, keep in zip(NUMERIC_FEATURES, kept_mask) if keep])
+        else:
+            names.extend(NUMERIC_FEATURES)
+    else:
+        names.extend(NUMERIC_FEATURES)
     cat_tx = preprocessor.named_transformers_.get("cat")
     if cat_tx is not None:
         enc: OneHotEncoder = cat_tx.named_steps["encoder"]

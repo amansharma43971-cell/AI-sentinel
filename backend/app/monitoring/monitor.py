@@ -31,8 +31,20 @@ from app.services.persistence_service import persist_raw_flows, persist_scored_f
 logger = logging.getLogger(__name__)
 
 
-def discover_network_interfaces() -> Dict[str, Any]:
-    """Detect real OS network interfaces via Scapy or system interface listing."""
+_iface_cache_lock = threading.Lock()
+_iface_cache: Optional[Dict[str, Any]] = None
+_iface_cache_ts: float = 0.0
+_IFACE_CACHE_TTL_S = 30.0
+
+
+def discover_network_interfaces(force_refresh: bool = False) -> Dict[str, Any]:
+    """Detect real OS network interfaces via Scapy or system interface listing (cached 30s)."""
+    global _iface_cache, _iface_cache_ts
+    now = time.monotonic()
+    with _iface_cache_lock:
+        if not force_refresh and _iface_cache is not None and (now - _iface_cache_ts) < _IFACE_CACHE_TTL_S:
+            return dict(_iface_cache)
+
     scapy_available = False
     interfaces: List[str] = []
 
@@ -66,11 +78,15 @@ def discover_network_interfaces() -> Dict[str, Any]:
         return (1, name)
 
     interfaces = sorted(set(interfaces), key=_rank)
-    return {
+    result = {
         "scapy_available": scapy_available,
         "os": platform.system(),
         "interfaces": interfaces,
     }
+    with _iface_cache_lock:
+        _iface_cache = result
+        _iface_cache_ts = time.monotonic()
+    return dict(result)
 
 
 def _permission_help_message(interface: str, exc: Exception) -> str:

@@ -170,7 +170,8 @@ export function ModelAnalyticsPage() {
           />
           <button
             type="button"
-            disabled={training}
+            disabled={!isAdmin || training}
+            title={!isAdmin ? 'Administrator role required to train models.' : undefined}
             onClick={() => fileRef.current?.click()}
             className="btn-primary text-xs"
           >
@@ -179,6 +180,12 @@ export function ModelAnalyticsPage() {
           </button>
         </div>
       </div>
+
+      {!isAdmin && (
+        <div className="rounded-2xl border border-line bg-surface-elevated/70 px-4 py-3 text-xs text-ink-secondary">
+          Read-only view: administrator role is required to train, activate, or delete ML models.
+        </div>
+      )}
 
       <ErrorBanner message={error} onRetry={loadAll} />
 
@@ -202,7 +209,8 @@ export function ModelAnalyticsPage() {
                 </div>
                 <button
                   type="button"
-                  disabled={training}
+                  disabled={!isAdmin || training}
+                  title={!isAdmin ? 'Administrator role required to train models.' : undefined}
                   onClick={() => handleTrainFromDisk(d.filename)}
                   className="btn-blue text-xs py-1.5 px-3"
                 >
@@ -224,30 +232,41 @@ export function ModelAnalyticsPage() {
         </div>
       ) : (
         <>
+          <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 font-mono text-ink-primary">
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px]">ACTIVE</span>
+              <span className="text-cyber-cyan font-semibold">Model v{metrics.version}</span>
+              <span className="text-ink-muted">· {metrics.dataset_name}</span>
+            </div>
+            <div className="font-mono text-ink-secondary">
+              Trained: {metrics.trained_at ? new Date(metrics.trained_at).toLocaleString() : 'N/A'}
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-cyber-cyan/25 bg-cyber-cyan/6 p-4 flex items-start gap-3 text-xs">
             <AlertTriangle className="w-5 h-5 text-cyber-cyan shrink-0 mt-0.5" />
             <p className="text-ink-secondary leading-relaxed">{metrics.evaluation_note}</p>
           </div>
 
           <motion.div variants={staggerContainer} initial="initial" animate="animate" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <StatCard title="Accuracy" numericValue={metrics.accuracy * 100} decimals={2} suffix="%" subtitle={`${metrics.test_samples} held-out test rows`} icon={Award} accent="blue" />
-            <StatCard title="Precision (Macro)" numericValue={metrics.precision_macro * 100} decimals={2} suffix="%" subtitle={`Weighted: ${(metrics.precision_weighted * 100).toFixed(2)}%`} icon={Target} accent="cyan" />
-            <StatCard title="Recall (Macro)" numericValue={metrics.recall_macro * 100} decimals={2} suffix="%" subtitle={`Weighted: ${(metrics.recall_weighted * 100).toFixed(2)}%`} icon={ShieldCheck} accent="emerald" />
-            <StatCard title="F1-Score (Macro)" numericValue={metrics.f1_macro * 100} decimals={2} suffix="%" subtitle={`Weighted: ${(metrics.f1_weighted * 100).toFixed(2)}%`} icon={BarChart3} accent="violet" />
+            <StatCard title="Accuracy" value={String(metrics.accuracy)} subtitle={`${(metrics.accuracy * 100).toFixed(3)}% · ${metrics.test_samples} test rows`} icon={Award} accent="blue" />
+            <StatCard title="Precision (Macro)" value={String(metrics.precision_macro)} subtitle={`Weighted: ${metrics.precision_weighted}`} icon={Target} accent="cyan" />
+            <StatCard title="Recall (Macro)" value={String(metrics.recall_macro)} subtitle={`Weighted: ${metrics.recall_weighted}`} icon={ShieldCheck} accent="emerald" />
+            <StatCard title="F1-Score (Macro)" value={String(metrics.f1_macro)} subtitle={`Weighted: ${metrics.f1_weighted}`} icon={BarChart3} accent="violet" />
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="glass-panel rounded-2xl p-5">
               <div className="text-xs uppercase tracking-wider text-ink-muted">Isolation Forest — Attacks Flagged (Unsupervised)</div>
               <div className="text-2xl font-mono font-semibold text-cyber-cyan mt-1">
-                {metrics.anomaly_flagged_rate_attacks !== null ? `${(metrics.anomaly_flagged_rate_attacks * 100).toFixed(2)}%` : 'N/A'}
+                {metrics.anomaly_flagged_rate_attacks !== null ? `${metrics.anomaly_flagged_rate_attacks} (${(metrics.anomaly_flagged_rate_attacks * 100).toFixed(3)}%)` : 'N/A'}
               </div>
               <p className="text-xs text-ink-muted mt-1">Kept strictly separate from supervised classification labels</p>
             </div>
             <div className="glass-panel rounded-2xl p-5">
               <div className="text-xs uppercase tracking-wider text-ink-muted">Isolation Forest — Benign Flagged Rate (FPR)</div>
               <div className="text-2xl font-mono font-semibold text-emerald-400 mt-1">
-                {metrics.anomaly_flagged_rate_benign !== null ? `${(metrics.anomaly_flagged_rate_benign * 100).toFixed(2)}%` : 'N/A'}
+                {metrics.anomaly_flagged_rate_benign !== null ? `${metrics.anomaly_flagged_rate_benign} (${(metrics.anomaly_flagged_rate_benign * 100).toFixed(3)}%)` : 'N/A'}
               </div>
               <p className="text-xs text-ink-muted mt-1">Calibration: <code className="font-mono">{metrics.calibration_method}</code></p>
             </div>
@@ -322,9 +341,9 @@ export function ModelAnalyticsPage() {
                   return (
                     <tr key={cls}>
                       <td className="py-2 pr-3 font-medium text-ink-primary">{cls}</td>
-                      <td className="py-2 pr-3 font-mono text-cyber-cyan">{((row.precision || 0) * 100).toFixed(2)}%</td>
-                      <td className="py-2 pr-3 font-mono text-emerald-400">{((row.recall || 0) * 100).toFixed(2)}%</td>
-                      <td className="py-2 pr-3 font-mono text-ink-primary">{((row['f1-score'] || 0) * 100).toFixed(2)}%</td>
+                      <td className="py-2 pr-3 font-mono text-cyber-cyan">{row.precision !== undefined ? row.precision.toFixed(5) : 'N/A'}</td>
+                      <td className="py-2 pr-3 font-mono text-emerald-400">{row.recall !== undefined ? row.recall.toFixed(5) : 'N/A'}</td>
+                      <td className="py-2 pr-3 font-mono text-ink-primary">{row['f1-score'] !== undefined ? row['f1-score'].toFixed(5) : 'N/A'}</td>
                       <td className="py-2 text-right font-mono text-ink-muted">{row.support ?? 0}</td>
                     </tr>
                   );

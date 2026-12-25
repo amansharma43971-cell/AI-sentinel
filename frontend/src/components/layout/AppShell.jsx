@@ -31,7 +31,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import { api } from '../../services/api';
 import { GlobalSearchModal } from '../ui/GlobalSearchModal';
-import { MonitorStatusBadge, SeverityBadge } from '../ui/Badges';
+import { SeverityBadge } from '../ui/Badges';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
@@ -340,17 +340,13 @@ export function AppShell() {
               title={wsConnected ? 'WebSocket connected' : 'WebSocket disconnected (reconnecting)'}
               className={`hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-mono border ${
                 wsConnected
-                  ? 'bg-cyber-cyan/10 text-cyber-cyan border-cyber-cyan/25'
-                  : 'bg-surface-elevated text-ink-muted border-line'
+                  ? 'bg-blue-600 text-white border-blue-500'
+                  : 'bg-slate-600/30 text-slate-300 border-slate-500/40'
               }`}
             >
               {wsConnected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
               WS
             </span>
-
-            <button type="button" onClick={() => navigate('/monitoring')} className="hidden md:inline-flex">
-              <MonitorStatusBadge status={monitorStatus} />
-            </button>
 
             <LiveClock />
 

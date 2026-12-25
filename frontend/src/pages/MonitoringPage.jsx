@@ -10,6 +10,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import { api } from '../services/api';
+import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { PageTransition, staggerContainer } from '../animations/motion';
 import { StatCard } from '../components/ui/StatCard';
@@ -18,6 +19,7 @@ import { EmptyState } from '../components/ui/Feedback';
 import { NetworkTopology } from '../components/monitoring/NetworkTopology';
 
 export function MonitoringPage() {
+  const { isAdmin } = useAuth();
   const { showToast } = useToast();
   const [status, setStatus] = useState(null);
   const [interfaces, setInterfaces] = useState([]);
@@ -27,6 +29,7 @@ export function MonitoringPage() {
   const [events, setEvents] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [packetCount, setPacketCount] = useState(0);
+  const [lastUpdated, setLastUpdated] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const loadAll = useCallback(async () => {
@@ -39,19 +42,27 @@ export function MonitoringPage() {
       setEvents(ev.events || []);
       setSessions(ev.sessions || []);
       setPacketCount(ev.total_packet_metadata || 0);
+      setLastUpdated(new Date());
     } catch {
       // silent
     }
   }, []);
 
   useEffect(() => {
-    api
-      .getMonitoringInterfaces()
-      .then((res) => {
+    Promise.all([
+      api.getMonitoringInterfaces(),
+      api.getSettings().catch(() => null),
+    ])
+      .then(([res, cfg]) => {
         setScapyAvailable(Boolean(res.scapy_available));
         const list = res.interfaces || [];
         setInterfaces(list);
-        if (list.length > 0) setSelectedIface(list[0]);
+        const preferred = cfg?.monitoring?.default_interface;
+        if (preferred && list.includes(preferred)) {
+          setSelectedIface(preferred);
+        } else if (list.length > 0) {
+          setSelectedIface(list[0]);
+        }
       })
       .catch(() => {});
     loadAll();
@@ -62,12 +73,27 @@ export function MonitoringPage() {
       const { type, data } = e.detail || {};
       if (type === 'monitoring_status' && data) {
         setStatus(data);
+        setLastUpdated(new Date());
       } else if (type === 'network_flow' && data) {
         setEvents((prev) => [data, ...prev].slice(0, 60));
+        setLastUpdated(new Date());
       }
     };
     window.addEventListener('sentinel:ws', onWs);
-    return () => window.removeEventListener('sentinel:ws', onWs);
+    // Lightweight fallback status sync so Monitoring never stays stuck on stale state
+    const pollTimer = setInterval(() => {
+      api
+        .getMonitoringStatus()
+        .then((st) => {
+          setStatus(st);
+          setLastUpdated(new Date());
+        })
+        .catch(() => {});
+    }, 5000);
+    return () => {
+      window.removeEventListener('sentinel:ws', onWs);
+      clearInterval(pollTimer);
+    };
   }, []);
 
   const handleStart = async () => {
@@ -125,18 +151,42 @@ export function MonitoringPage() {
 
         <div className="flex items-center gap-2.5">
           {!isActive ? (
-            <button type="button" onClick={handleStart} disabled={busy || !selectedIface} className="btn-primary px-5">
+            <button
+              type="button"
+              onClick={handleStart}
+              disabled={!isAdmin || busy || !selectedIface}
+              title={!isAdmin ? 'Administrator role required to start monitoring.' : undefined}
+              className="btn-primary px-5"
+            >
               <Play className="w-4 h-4" />
               Start Monitoring
             </button>
           ) : (
-            <button type="button" onClick={handleStop} disabled={busy} className="btn-danger px-5">
+            <button
+              type="button"
+              onClick={handleStop}
+              disabled={!isAdmin || busy}
+              title={!isAdmin ? 'Administrator role required to stop monitoring.' : undefined}
+              className="btn-danger px-5"
+            >
               <Square className="w-4 h-4" />
               Stop Monitoring
             </button>
           )}
         </div>
       </div>
+
+      {!isAdmin && (
+        <div className="rounded-2xl border border-line bg-surface-elevated/70 px-4 py-3 text-xs text-ink-secondary">
+          Read-only view: administrator role is required to start/stop monitoring or change capture settings.
+        </div>
+      )}
+
+      {isAdmin && status?.status === 'inactive' && !status?.error_detail && (
+        <div className="rounded-2xl border border-line bg-surface-elevated/60 px-4 py-3 text-xs text-ink-secondary">
+          Monitoring is stopped. Select an interface and click <strong className="text-ink-primary">Start Monitoring</strong> to begin live capture (requires the backend started with <code className="font-mono">sudo</code> on macOS; capture does not auto-resume after a backend restart).
+        </div>
+      )}
 
       {/* Honest Permission / Error banner */}
       {status?.error_detail && (
@@ -165,7 +215,7 @@ export function MonitoringPage() {
           </label>
           <select
             value={selectedIface}
-            disabled={isActive}
+            disabled={!isAdmin || isActive}
             onChange={(e) => setSelectedIface(e.target.value)}
             className="soc-input py-2 text-xs font-mono"
           >
@@ -189,7 +239,7 @@ export function MonitoringPage() {
             min="2"
             max="15"
             step="1"
-            disabled={isActive}
+            disabled={!isAdmin || isActive}
             value={flowTimeout}
             onChange={(e) => setFlowTimeout(Number(e.target.value))}
             className="w-full accent-cyber-cyan mt-2"
@@ -202,7 +252,35 @@ export function MonitoringPage() {
           <strong className={status?.model_trained ? 'text-cyber-cyan' : 'text-amber-300'}>
             {status?.model_trained ? 'Ready' : 'Model not trained (raw flows only)'}
           </strong>
+          <div className="mt-1 font-mono text-[10px]">
+            Last updated: {lastUpdated ? lastUpdated.toLocaleTimeString() : 'Never'}
+            {' · '}Stored flows: {events.length}
+          </div>
         </div>
+      </div>
+
+      {/* Live Feature Approximation Disclaimer */}
+      <div className="rounded-2xl border border-cyber-cyan/25 bg-cyber-cyan/6 p-4 text-xs text-ink-secondary leading-relaxed space-y-1.5">
+        <div className="font-semibold text-cyber-cyan">
+          Live Feature Approximation Notice (Predictions on live traffic are approximate)
+        </div>
+        <p>
+          <strong className="text-ink-primary">Exact (within capture window):</strong>{' '}
+          <code className="font-mono">dst_port</code>, <code className="font-mono">protocol</code>,{' '}
+          <code className="font-mono">syn_flag_count</code>, <code className="font-mono">rst_flag_count</code>,{' '}
+          <code className="font-mono">psh_flag_count</code>, <code className="font-mono">ack_flag_count</code>.
+        </p>
+        <p>
+          <strong className="text-ink-primary">Approximate vs. CICFlowMeter:</strong>{' '}
+          <code className="font-mono">total_length_fwd/bwd_packets</code>,{' '}
+          <code className="font-mono">fwd/bwd_packet_length_mean</code>,{' '}
+          <code className="font-mono">packet_length_mean/std</code> (full frame <code>len(pkt)</code> incl. headers, population std),{' '}
+          <code className="font-mono">flow_duration</code> (idle timeout flush vs 120s TCP FIN/RST),{' '}
+          <code className="font-mono">flow_bytes/packets_per_s</code> (100 µs floor),{' '}
+          <code className="font-mono">flow_iat_mean/std</code>, <code className="font-mono">fwd_iat_mean</code> (user-space timestamps, population std),{' '}
+          <code className="font-mono">total_fwd/bwd_packets</code> (mid-stream direction), and{' '}
+          <code className="font-mono">init_win_bytes_forward</code> (raw <code>tcp.window</code>, no scaling).
+        </p>
       </div>
 
       {/* Live Counters */}

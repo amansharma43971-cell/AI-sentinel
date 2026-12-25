@@ -49,6 +49,7 @@ Environment: macOS 27.0.1 (Apple Silicon `arm64`), `zsh`, Python 3.9.6, Node.js,
 | Sessions list & revoke one session | WORKING | `B5_sessions_count: 2`, `B5_revoke_other: 200`, `old_tok_check: 401` |
 | Theme toggle dark/light persists | NOT VERIFIED (Chrome remote debugging disabled; `ThemeContext` implemented in `AppShell.jsx`) | `DevToolsActivePort` ENOENT |
 | Admin-only endpoints reject analyst (`403`) | WORKING | `B5_analyst_users_403: 403`, `B5_analyst_audit_403: 403`, `B5_analyst_db_403: 403` |
+| Role-based UI controls (`isAdmin` gating) | NOT VERIFIED (Chrome remote debugging disabled; not verified in browser) | Added/verified `isAdmin` gating in `MonitoringPage.jsx`, `ModelAnalyticsPage.jsx`, `DetectionPage.jsx`, `SettingsPage.jsx`, `ReportsPage.jsx`; build passed |
 | Backend auth/security tests pass | WORKING | `test_security_and_api.py` (9/9) inside `Ran 25 tests in 2.834s — OK` |
 
 ---

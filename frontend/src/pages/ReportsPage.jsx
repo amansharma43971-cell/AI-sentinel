@@ -206,7 +206,12 @@ export function ReportsPage() {
       ) : null}
 
       <div className="glass-panel rounded-2xl p-5 overflow-x-auto">
-        <h2 className="text-sm font-semibold text-ink-primary mb-3">Generated Reports Archive</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 className="text-sm font-semibold text-ink-primary">Generated Reports Archive</h2>
+          {!isAdmin && (
+            <span className="text-[11px] text-ink-muted">Administrator role required to delete archived reports.</span>
+          )}
+        </div>
         {history.length === 0 ? (
           <EmptyState
             icon={FileText}

@@ -11,17 +11,20 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { api } from '../services/api';
+import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { PageTransition } from '../animations/motion';
 import { AnomalyBadge, ClassBadge, SeverityBadge } from '../components/ui/Badges';
 import { EmptyState } from '../components/ui/Feedback';
 
 export function DetectionPage() {
+  const { isAdmin } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const fileRef = useRef(null);
 
   const [modelStatus, setModelStatus] = useState('loading');
+  const [modelMetrics, setModelMetrics] = useState(null);
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadMeta, setUploadMeta] = useState(null);
@@ -47,8 +50,14 @@ export function DetectionPage() {
   useEffect(() => {
     api
       .getModelMetrics()
-      .then((res) => setModelStatus(res.status))
-      .catch(() => setModelStatus('untrained'));
+      .then((res) => {
+        setModelStatus(res.status);
+        setModelMetrics(res.metrics || null);
+      })
+      .catch(() => {
+        setModelStatus('untrained');
+        setModelMetrics(null);
+      });
     loadHistory();
   }, []);
 
@@ -126,6 +135,32 @@ export function DetectionPage() {
         </div>
       )}
 
+      {modelStatus === 'trained' && modelMetrics?.classification_report && (
+        (() => {
+          const report = modelMetrics.classification_report;
+          const botP = report.Botnet?.precision;
+          const otherP = report['Other Suspicious']?.precision;
+          if (botP === undefined && otherP === undefined) return null;
+          return (
+            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/8 p-4 flex items-start gap-3 text-xs text-amber-200">
+              <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <span>
+                <strong className="text-amber-300">Active model v{modelMetrics.version} precision notice:</strong>{' '}
+                In held-out test results (<code>metadata.json</code>),{' '}
+                {botP !== undefined && (
+                  <><strong>Botnet</strong> precision is <code className="font-mono">{botP.toFixed(5)}</code> ({(botP * 100).toFixed(2)}%)</>
+                )}
+                {botP !== undefined && otherP !== undefined && ' and '}
+                {otherP !== undefined && (
+                  <><strong>Other Suspicious</strong> precision is <code className="font-mono">{otherP.toFixed(5)}</code> ({(otherP * 100).toFixed(2)}%)</>
+                )}
+                . Verify these predictions manually before escalating.
+              </span>
+            </div>
+          );
+        })()
+      )}
+
       {/* Upload dropzone */}
       <div className="glass-panel rounded-2xl p-6 space-y-5">
         <div
@@ -188,7 +223,13 @@ export function DetectionPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 {uploadMeta.has_label_column && (
-                  <button type="button" onClick={handleTrainFromUpload} disabled={training} className="btn-blue text-xs">
+                  <button
+                    type="button"
+                    onClick={handleTrainFromUpload}
+                    disabled={!isAdmin || training}
+                    title={!isAdmin ? 'Administrator role required to train models.' : undefined}
+                    className="btn-blue text-xs"
+                  >
                     {training ? <Loader2 className="w-4 h-4 animate-spin" /> : <Cpu className="w-4 h-4" />}
                     {training ? 'Training Model...' : 'Train New Model'}
                   </button>
@@ -205,6 +246,12 @@ export function DetectionPage() {
                 </button>
               </div>
             </div>
+
+            {!isAdmin && uploadMeta.has_label_column && (
+              <p className="text-[11px] text-ink-muted">
+                Administrator role required to train a new model from this CSV. Analysts can still run AI analysis when a model is trained.
+              </p>
+            )}
 
             {uploadMeta.preview_rows?.length > 0 && (
               <div className="overflow-x-auto pt-3 border-t border-line">
@@ -312,7 +359,7 @@ export function DetectionPage() {
         <div className="glass-panel rounded-2xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-ink-primary">
-              Inference Results ({result.total_predicted} flows · {result.anomaly_count} IF anomalies)
+              Inference Results ({result.total_predicted} flows · {result.anomaly_count} IF anomalies · Model v{result.model_version})
             </h3>
             <div className="flex flex-wrap gap-2 text-xs font-mono">
               {Object.entries(result.class_summary).map(([cls, cnt]) => (
@@ -332,7 +379,8 @@ export function DetectionPage() {
                   <th className="pb-2 pr-3">Prediction</th>
                   <th className="pb-2 pr-3">Confidence</th>
                   <th className="pb-2 pr-3">IF Anomaly</th>
-                  <th className="pb-2 text-right">Risk</th>
+                  <th className="pb-2 pr-3">Risk</th>
+                  <th className="pb-2">Recommended Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/60">
@@ -343,7 +391,8 @@ export function DetectionPage() {
                     <td className="py-2 pr-3"><ClassBadge value={row.predicted_category} /></td>
                     <td className="py-2 pr-3 font-mono text-ink-secondary">{(row.prediction_confidence * 100).toFixed(1)}%</td>
                     <td className="py-2 pr-3"><AnomalyBadge isAnomaly={row.is_anomaly} /></td>
-                    <td className="py-2 text-right"><SeverityBadge value={row.risk_level} /></td>
+                    <td className="py-2 pr-3"><SeverityBadge value={row.risk_level} /></td>
+                    <td className="py-2 text-ink-secondary max-w-[260px] truncate" title={row.recommended_action}>{row.recommended_action || '-'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -380,6 +429,7 @@ export function DetectionPage() {
               <thead>
                 <tr className="border-b border-line text-[10px] uppercase tracking-wider text-ink-muted">
                   <th className="pb-2 pr-3">Batch</th>
+                  <th className="pb-2 pr-3">Model</th>
                   <th className="pb-2 pr-3">Flow</th>
                   <th className="pb-2 pr-3">Prediction</th>
                   <th className="pb-2 pr-3">Conf.</th>
@@ -392,6 +442,7 @@ export function DetectionPage() {
                 {history.map((row) => (
                   <tr key={row.id} className="hover:bg-surface-hover">
                     <td className="py-2 pr-3 font-mono text-cyber-cyan">{row.batch_id || '-'}</td>
+                    <td className="py-2 pr-3 font-mono text-ink-muted">{row.model_version ? `v${row.model_version}` : '-'}</td>
                     <td className="py-2 pr-3 font-mono text-ink-primary">{row.src_ip} → {row.dst_ip}:{row.dst_port}</td>
                     <td className="py-2 pr-3"><ClassBadge value={row.predicted_category} /></td>
                     <td className="py-2 pr-3 font-mono text-ink-secondary">

@@ -88,7 +88,7 @@ export function AnomalyBadge({ isAnomaly }) {
   }
   return (
     <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-cyber-cyan/12 text-cyber-cyan border border-cyber-cyan/30">
-      <span className="w-1.5 h-1.5 rounded-full bg-cyber-cyan animate-pulse" />
+      <span className="w-1.5 h-1.5 rounded-full bg-cyber-cyan" />
       Anomaly
     </span>
   );
@@ -98,12 +98,12 @@ export function MonitorStatusBadge({ status = 'inactive' }) {
   const map = {
     active: {
       cls: 'bg-emerald-500/12 text-emerald-400 border-emerald-500/30',
-      dot: 'bg-emerald-400 animate-pulse',
+      dot: 'bg-emerald-400',
       label: 'Active',
     },
     stopping: {
       cls: 'bg-amber-500/12 text-amber-300 border-amber-500/30',
-      dot: 'bg-amber-400 animate-pulse',
+      dot: 'bg-amber-400',
       label: 'Stopping...',
     },
     inactive: {

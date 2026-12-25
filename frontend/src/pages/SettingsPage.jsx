@@ -119,18 +119,24 @@ export function SettingsPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await api.updateSettings({
-        full_name: profile.full_name,
-        email: profile.email,
-        default_interface: monitoring.default_interface,
-        flow_timeout_seconds: Number(monitoring.flow_timeout_seconds),
-        retention_days: Number(monitoring.retention_days),
-        auto_alert_enabled: alerts.auto_alert_enabled,
-        anomaly_alert_enabled: alerts.anomaly_alert_enabled,
-        min_alert_severity: alerts.min_alert_severity,
-        email_alerts_enabled: alerts.email_alerts_enabled,
-        alert_email_recipient: alerts.alert_email_recipient,
-      });
+      const body = isAdmin
+        ? {
+            full_name: profile.full_name,
+            email: profile.email,
+            default_interface: monitoring.default_interface,
+            flow_timeout_seconds: Number(monitoring.flow_timeout_seconds),
+            retention_days: Number(monitoring.retention_days),
+            auto_alert_enabled: alerts.auto_alert_enabled,
+            anomaly_alert_enabled: alerts.anomaly_alert_enabled,
+            min_alert_severity: alerts.min_alert_severity,
+            email_alerts_enabled: alerts.email_alerts_enabled,
+            alert_email_recipient: alerts.alert_email_recipient,
+          }
+        : {
+            full_name: profile.full_name,
+            email: profile.email,
+          };
+      const res = await api.updateSettings(body);
       await refreshUser();
       showToast(res.message || 'Settings saved.', 'success');
     } catch (err) {
@@ -253,41 +259,42 @@ export function SettingsPage() {
         </div>
 
         <div className="glass-panel rounded-2xl p-6 space-y-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary border-b border-line pb-3">
-            <Radio className="w-4 h-4 text-cyber-cyan" /> Capture &amp; Alert Preferences
+          <div className="flex items-center justify-between gap-2 text-sm font-semibold text-ink-primary border-b border-line pb-3">
+            <span className="flex items-center gap-2"><Radio className="w-4 h-4 text-cyber-cyan" /> Capture &amp; Alert Preferences</span>
+            {!isAdmin && <span className="text-[11px] font-normal text-ink-muted">Administrator role required to edit</span>}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div>
               <label className="block text-ink-muted mb-1">Default Interface</label>
-              <input value={monitoring.default_interface} placeholder="en0 / eth0" onChange={(e) => setMonitoring((m) => ({ ...m, default_interface: e.target.value }))} className="soc-input font-mono" />
+              <input disabled={!isAdmin} value={monitoring.default_interface} placeholder="en0 / eth0" onChange={(e) => setMonitoring((m) => ({ ...m, default_interface: e.target.value }))} className="soc-input font-mono disabled:opacity-60" />
             </div>
             <div>
               <label className="block text-ink-muted mb-1">Capture Window (s)</label>
-              <input type="number" step="1" min="1" max="30" value={monitoring.flow_timeout_seconds} onChange={(e) => setMonitoring((m) => ({ ...m, flow_timeout_seconds: e.target.value }))} className="soc-input font-mono" />
+              <input disabled={!isAdmin} type="number" step="1" min="1" max="30" value={monitoring.flow_timeout_seconds} onChange={(e) => setMonitoring((m) => ({ ...m, flow_timeout_seconds: e.target.value }))} className="soc-input font-mono disabled:opacity-60" />
             </div>
             <div>
               <label className="block text-ink-muted mb-1">Retention (days)</label>
-              <input type="number" min="1" max="365" value={monitoring.retention_days} onChange={(e) => setMonitoring((m) => ({ ...m, retention_days: e.target.value }))} className="soc-input font-mono" />
+              <input disabled={!isAdmin} type="number" min="1" max="365" value={monitoring.retention_days} onChange={(e) => setMonitoring((m) => ({ ...m, retention_days: e.target.value }))} className="soc-input font-mono disabled:opacity-60" />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs pt-2">
-            <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-midnight/60 border border-line cursor-pointer">
+            <label className={`flex items-center justify-between gap-3 p-3.5 rounded-xl bg-midnight/60 border border-line ${isAdmin ? 'cursor-pointer' : 'opacity-65 cursor-not-allowed'}`}>
               <div>
                 <div className="font-medium text-ink-primary">Alert on Classified Threats</div>
                 <div className="text-ink-muted">Emit alerts for non-benign ML predictions</div>
               </div>
-              <input type="checkbox" checked={alerts.auto_alert_enabled} onChange={(e) => setAlerts((a) => ({ ...a, auto_alert_enabled: e.target.checked }))} className="w-4 h-4 accent-cyber-cyan" />
+              <input disabled={!isAdmin} type="checkbox" checked={alerts.auto_alert_enabled} onChange={(e) => setAlerts((a) => ({ ...a, auto_alert_enabled: e.target.checked }))} className="w-4 h-4 accent-cyber-cyan" />
             </label>
-            <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-midnight/60 border border-line cursor-pointer">
+            <label className={`flex items-center justify-between gap-3 p-3.5 rounded-xl bg-midnight/60 border border-line ${isAdmin ? 'cursor-pointer' : 'opacity-65 cursor-not-allowed'}`}>
               <div>
                 <div className="font-medium text-ink-primary">Alert on Anomalies (IF)</div>
                 <div className="text-ink-muted">Flag statistical anomalies separately</div>
               </div>
-              <input type="checkbox" checked={alerts.anomaly_alert_enabled} onChange={(e) => setAlerts((a) => ({ ...a, anomaly_alert_enabled: e.target.checked }))} className="w-4 h-4 accent-cyber-cyan" />
+              <input disabled={!isAdmin} type="checkbox" checked={alerts.anomaly_alert_enabled} onChange={(e) => setAlerts((a) => ({ ...a, anomaly_alert_enabled: e.target.checked }))} className="w-4 h-4 accent-cyber-cyan" />
             </label>
             <div className="p-3.5 rounded-xl bg-midnight/60 border border-line">
               <label className="block text-ink-primary font-medium mb-1">Minimum Severity</label>
-              <select value={alerts.min_alert_severity} onChange={(e) => setAlerts((a) => ({ ...a, min_alert_severity: e.target.value }))} className="soc-input py-1.5 text-xs">
+              <select disabled={!isAdmin} value={alerts.min_alert_severity} onChange={(e) => setAlerts((a) => ({ ...a, min_alert_severity: e.target.value }))} className="soc-input py-1.5 text-xs disabled:opacity-60">
                 <option value="Low">Low</option>
                 <option value="Medium">Medium</option>
                 <option value="High">High</option>
@@ -303,9 +310,9 @@ export function SettingsPage() {
                   {alerts.smtp_configured ? 'Configured' : 'Not Configured'}
                 </span>
               </div>
-              <input type="email" value={alerts.alert_email_recipient} onChange={(e) => setAlerts((a) => ({ ...a, alert_email_recipient: e.target.value }))} className="soc-input py-1.5 text-xs" />
-              <label className="inline-flex items-center gap-2 text-ink-muted cursor-pointer">
-                <input type="checkbox" disabled={!alerts.smtp_configured} checked={alerts.email_alerts_enabled} onChange={(e) => setAlerts((a) => ({ ...a, email_alerts_enabled: e.target.checked }))} className="accent-cyber-cyan" />
+              <input disabled={!isAdmin} type="email" value={alerts.alert_email_recipient} onChange={(e) => setAlerts((a) => ({ ...a, alert_email_recipient: e.target.value }))} className="soc-input py-1.5 text-xs disabled:opacity-60" />
+              <label className={`inline-flex items-center gap-2 text-ink-muted ${isAdmin && alerts.smtp_configured ? 'cursor-pointer' : 'opacity-65 cursor-not-allowed'}`}>
+                <input disabled={!isAdmin || !alerts.smtp_configured} type="checkbox" checked={alerts.email_alerts_enabled} onChange={(e) => setAlerts((a) => ({ ...a, email_alerts_enabled: e.target.checked }))} className="accent-cyber-cyan" />
                 Enable SMTP delivery
               </label>
             </div>

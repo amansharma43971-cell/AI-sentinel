@@ -223,6 +223,7 @@ export function ThreatsPage() {
                   <th className="pb-2.5 pr-3">Anomaly</th>
                   <th className="pb-2.5 pr-3">Severity</th>
                   <th className="pb-2.5 pr-3">Status</th>
+                  <th className="pb-2.5 pr-3">Detected</th>
                   <th className="pb-2.5 text-right">Action</th>
                 </tr>
               </thead>
@@ -239,6 +240,9 @@ export function ThreatsPage() {
                     <td className="py-3 pr-3"><AnomalyBadge isAnomaly={t.is_anomaly} /></td>
                     <td className="py-3 pr-3"><SeverityBadge value={t.severity} /></td>
                     <td className="py-3 pr-3"><StatusBadge value={t.status} /></td>
+                    <td className="py-3 pr-3 font-mono text-ink-muted whitespace-nowrap">
+                      {t.detected_at ? new Date(t.detected_at).toLocaleString() : '-'}
+                    </td>
                     <td className="py-3 text-right">
                       <button
                         type="button"

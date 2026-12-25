@@ -8,6 +8,7 @@ import { api, getToken } from '../services/api';
 export function useWebSocket(onEvent) {
   const [connected, setConnected] = useState(false);
   const [lastError, setLastError] = useState(null);
+  const [lastCloseCode, setLastCloseCode] = useState(null);
   const handlerRef = useRef(onEvent);
   handlerRef.current = onEvent;
 
@@ -17,7 +18,38 @@ export function useWebSocket(onEvent) {
     let ws = null;
     let closedByUser = false;
     let reconnectTimer = null;
+    let disconnectGraceTimer = null;
     let attempt = 0;
+    let consecutive1008 = 0;
+
+    const clearDisconnectGrace = () => {
+      if (disconnectGraceTimer) {
+        clearTimeout(disconnectGraceTimer);
+        disconnectGraceTimer = null;
+      }
+    };
+
+    const scheduleDisconnectIndicator = () => {
+      if (disconnectGraceTimer) return;
+      disconnectGraceTimer = setTimeout(() => {
+        disconnectGraceTimer = null;
+        if (!closedByUser) setConnected(false);
+      }, 1500);
+    };
+
+    const stopReconnecting = () => {
+      closedByUser = true;
+      clearDisconnectGrace();
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (ws) {
+        ws.close();
+        ws = null;
+      }
+      setConnected(false);
+    };
 
     const connect = async () => {
       if (closedByUser || !getToken()) return;
@@ -26,9 +58,10 @@ export function useWebSocket(onEvent) {
         const res = await api.getWsTicket();
         ticket = res.ticket;
       } catch (err) {
-        setConnected(false);
+        if (closedByUser) return;
+        scheduleDisconnectIndicator();
         setLastError(err.message || 'Could not obtain WebSocket ticket.');
-        if (!closedByUser) {
+        if (getToken()) {
           attempt += 1;
           reconnectTimer = setTimeout(connect, Math.min(1000 * Math.pow(1.6, attempt), 15000));
         }
@@ -41,14 +74,21 @@ export function useWebSocket(onEvent) {
       try {
         ws = new WebSocket(url);
       } catch (err) {
-        setLastError(String(err));
+        if (!closedByUser) setLastError(String(err));
         return;
       }
 
       ws.onopen = () => {
+        if (closedByUser) {
+          ws.close();
+          return;
+        }
+        clearDisconnectGrace();
         attempt = 0;
+        consecutive1008 = 0;
         setConnected(true);
         setLastError(null);
+        setLastCloseCode(null);
       };
 
       ws.onmessage = (evt) => {
@@ -60,16 +100,40 @@ export function useWebSocket(onEvent) {
         }
       };
 
-      ws.onerror = () => setLastError('WebSocket connection error.');
+      ws.onerror = () => {
+        if (!closedByUser) setLastError('WebSocket connection error.');
+      };
 
-      ws.onclose = () => {
-        setConnected(false);
-        if (!closedByUser) {
-          attempt += 1;
-          reconnectTimer = setTimeout(connect, Math.min(1000 * Math.pow(1.6, attempt), 15000));
+      ws.onclose = (evt) => {
+        if (closedByUser) return;
+        setLastCloseCode(evt?.code ?? null);
+        if (!getToken()) {
+          clearDisconnectGrace();
+          setConnected(false);
+          setLastError('WebSocket authentication required.');
+          return;
         }
+        // Allow up to 3 retries on 1008 (covers server restart invalidating in-memory ticket)
+        if (evt?.code === 1008) {
+          consecutive1008 += 1;
+          if (consecutive1008 >= 3) {
+            clearDisconnectGrace();
+            setConnected(false);
+            setLastError('WebSocket authentication rejected.');
+            return;
+          }
+        }
+        scheduleDisconnectIndicator();
+        attempt += 1;
+        reconnectTimer = setTimeout(connect, Math.min(1000 * Math.pow(1.6, attempt), 15000));
       };
     };
+
+    const onUnauth = () => {
+      stopReconnecting();
+      setLastError('Session expired. Please sign in again.');
+    };
+    window.addEventListener('sentinel:unauthorized', onUnauth);
 
     connect();
     const keepAlive = setInterval(() => {
@@ -77,12 +141,11 @@ export function useWebSocket(onEvent) {
     }, 25000);
 
     return () => {
-      closedByUser = true;
+      window.removeEventListener('sentinel:unauthorized', onUnauth);
       clearInterval(keepAlive);
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (ws) ws.close();
+      stopReconnecting();
     };
   }, []);
 
-  return { connected, lastError };
+  return { connected, lastError, lastCloseCode };
 }

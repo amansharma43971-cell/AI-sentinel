@@ -152,14 +152,16 @@ sudo .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 1. **No real CIC-IDS2017 dataset in workspace**: `backend/datasets/` is empty, so no real-world intrusion detection accuracy metrics exist or are claimed. Pipeline correctness was verified using a small deterministic test fixture CSV (`seed=42`, 80 rows, 2 classes) for unit/smoke tests only, and those test artifacts were removed afterwards.
 2. **Live capture features are approximate compared to CICFlowMeter**:
-   - `total_length_fwd_packets`, `total_length_bwd_packets`, `fwd_packet_length_mean`, `bwd_packet_length_mean`, `packet_length_mean`, and `packet_length_std` use full captured frame length `len(pkt)` (L2 + L3 + L4 headers), not TCP/UDP payload bytes.
-   - `flow_duration` uses `max(times) - min(times)` in microseconds and flushes on idle timeout (`flow_timeout_seconds`) or stop, not CICFlowMeter's 120s TCP timeout + FIN/RST state machine.
-   - `flow_bytes_per_s` and `flow_packets_per_s` floor `duration_s` at `1e-4` (100 µs) for single-packet/sub-100µs flows.
-   - `flow_iat_mean`, `flow_iat_std`, and `fwd_iat_mean` use Scapy user-space timestamps (`pkt.time`), and `flow_iat_std` / `packet_length_std` use **population** variance (`N`) rather than **sample** variance (`N - 1`).
-   - `init_win_bytes_forward` uses raw `tcp.window` without TCP window scaling and defaults to `0` for UDP/ICMP/other.
-   - Mid-stream captures treat the first observed packet as "forward". No IP fragmentation or TCP stream reassembly is performed.
-   - Burst `sniff(..., timeout=min(timeout_s, 3.0), count=250)` calls can miss packets between capture windows under heavy traffic.
-   - **Therefore, ML predictions generated on live captured flows are approximate.**
+   - **Exact (within the flushed capture window)**: `dst_port` (TCP/UDP; `0` otherwise), `protocol` (`TCP`/`UDP`/`ICMP`/`OTHER`), `syn_flag_count`, `rst_flag_count`, `psh_flag_count`, `ack_flag_count`.
+   - **Approximate vs. CICFlowMeter**:
+     - `total_length_fwd_packets`, `total_length_bwd_packets`, `fwd_packet_length_mean`, `bwd_packet_length_mean`, `packet_length_mean`, and `packet_length_std` use full captured frame length `len(pkt)` (L2 + L3 + L4 headers), not TCP/UDP payload bytes.
+     - `flow_duration` uses `max(times) - min(times)` in microseconds and flushes on idle timeout (`flow_timeout_seconds`) or stop, not CICFlowMeter's 120s TCP timeout + FIN/RST state machine.
+     - `flow_bytes_per_s` and `flow_packets_per_s` floor `duration_s` at `1e-4` (100 µs) for single-packet/sub-100µs flows.
+     - `flow_iat_mean`, `flow_iat_std`, and `fwd_iat_mean` use Scapy user-space timestamps (`pkt.time`), and `flow_iat_std` / `packet_length_std` use **population** variance (`N`) rather than **sample** variance (`N - 1`).
+     - `init_win_bytes_forward` uses raw `tcp.window` without TCP window scaling and defaults to `0` for UDP/ICMP/other.
+     - `total_fwd_packets` / `total_bwd_packets` depend on window boundaries; mid-stream captures treat the first observed packet as "forward". No IP fragmentation or TCP stream reassembly is performed.
+     - Burst `sniff(..., timeout=min(timeout_s, 3.0), count=250)` calls can miss packets between capture windows under heavy traffic.
+     - **Therefore, ML predictions generated on live captured flows are approximate.**
 3. **Unprivileged macOS capture**: Without `sudo` or `/dev/bpf*` read permissions, live capture cannot run and reports `permission_denied` (`403`).
 4. **Browser/visual E2E checks not verified**: Automated Chrome verification failed because Chrome remote debugging was unavailable (`DevToolsActivePort` ENOENT). Visual inspection, browser console checks, interactive sign-out/redirect UI clicks, error toasts, screenshots, and 390px mobile layout verification still need to be run manually or with Chrome remote debugging enabled.
 5. **Frontend build warnings**: `npm run build` succeeds with zero errors, but Vite warns about a large JS chunk (`963.45 kB`, gzip `275.57 kB` > 500 kB) and `npm install` reports 2 dependency advisories (1 moderate, 1 high).
